@@ -35,23 +35,30 @@ impl Chunk {
         &self.chunk_type
     }
 
-    fn data(&self) -> &[u8] {
+    pub fn data(&self) -> &[u8] {
         &self.data.as_ref()
     }
 
-    fn crc(&self) -> u32 {
+    pub fn crc(&self) -> u32 {
         self.crc
     }
 
-    fn data_as_string(&self) -> Result<String> {
+    pub fn data_as_string(&self) -> Result<String> {
         match str::from_utf8(self.data()) {
             Ok(s) => Ok(String::from(s)),
             Err(e) => Err(anyhow!("invalid utf8: {e}").into()),
         }
     }
 
-    fn as_bytes(&self) -> Vec<u8> {
-        self.data.iter().copied().collect()
+    pub fn as_bytes(&self) -> Vec<u8> {
+        self.length()
+            .to_be_bytes()
+            .iter()
+            .chain(self.chunk_type().bytes().iter())
+            .chain(self.data().iter())
+            .chain(self.crc().to_be_bytes().iter())
+            .copied()
+            .collect()
     }
 }
 
@@ -64,12 +71,12 @@ impl TryFrom<&[u8]> for Chunk {
         }
 
         let length = u32::from_be_bytes(value[0..4].try_into()?);
-        if value.len() != (12 + length) as usize {
-            println!("insufficient bytes?!");
+        if value.len() < (12 + length) as usize {
             return Err(anyhow!("insufficient bytes").into());
         }
 
-        let actual_crc = u32::from_be_bytes(value[(8 + length) as usize..].try_into()?);
+        let actual_crc =
+            u32::from_be_bytes(value[(8 + length) as usize..(12 + length) as usize].try_into()?);
         let expected_crc: u32 =
             Crc::<u32>::new(&crc::CRC_32_ISO_HDLC).checksum(&value[4..(8 + length) as usize]);
         if actual_crc != expected_crc {
