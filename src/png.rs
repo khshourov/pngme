@@ -79,14 +79,17 @@ impl TryFrom<&[u8]> for Png {
 
 impl Display for Png {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        write!(f, "Header: {:?}", self.header())?;
+        write!(f, "Header: {:?}\n", self.header())?;
         for (i, chunk) in self.0.iter().enumerate() {
-            write!(
-                f,
-                "Chunk [{i}]: Type: {}, Bytes: {:?}",
-                chunk.chunk_type(),
-                chunk.as_bytes()
-            )?;
+            match chunk.data_as_string() {
+                Ok(s) => write!(f, "Chunk [{i}]: Type: {}, Text: {s}\n", chunk.chunk_type(),)?,
+                Err(_) => write!(
+                    f,
+                    "Chunk [{i}]: Type: {}, Bytes: {:?}\n",
+                    chunk.chunk_type(),
+                    chunk.as_bytes(),
+                )?,
+            }
         }
         Ok(())
     }
